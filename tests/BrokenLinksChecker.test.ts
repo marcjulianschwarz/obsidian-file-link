@@ -146,6 +146,74 @@ describe("findBrokenFileLinks", () => {
     expect(result.size).toBe(0);
   });
 
+  it.each([
+    [
+      "a Windows drive path",
+      "[a](<file:///C:\\Users\\me\\a.pdf>)",
+      "C:/Users/me/a.pdf",
+    ],
+    [
+      "a path with spaces in angle brackets",
+      "[a](<file:///home/user/My Docs/a.pdf>)",
+      "/home/user/My Docs/a.pdf",
+    ],
+    [
+      "a Windows path with spaces",
+      "[a](<file:///C:\\My Docs\\a.pdf>)",
+      "C:/My Docs/a.pdf",
+    ],
+  ])("finds the file of %s", async (_case, content, expectedPath) => {
+    // given
+    vi.mocked(fs.existsSync).mockImplementation(
+      (p) => String(p) === expectedPath,
+    );
+    const vault = makeVault([{ basename: "note", path: "note.md", content }]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any, "/vault");
+
+    // then
+    expect(result.size).toBe(0);
+  });
+
+  it("reports the full link with spaces", async () => {
+    // given
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    const vault = makeVault([
+      {
+        basename: "note",
+        path: "note.md",
+        content: "[a](<file:////home/user/My Docs/a.pdf>)",
+      },
+    ]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any, "/vault");
+
+    // then
+    expect([...result.values()][0]).toEqual([
+      "file:////home/user/My Docs/a.pdf",
+    ]);
+  });
+
+  it("reports a link with an invalid percent escape as broken", async () => {
+    // given
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    const vault = makeVault([
+      {
+        basename: "note",
+        path: "note.md",
+        content: "[a](<file:////home/user/100%zz.pdf>)",
+      },
+    ]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any, "/vault");
+
+    // then
+    expect([...result.values()][0]).toEqual(["file:////home/user/100%zz.pdf"]);
+  });
+
   it("ends a link without angle brackets at the closing parenthesis", async () => {
     // given
     vi.mocked(fs.existsSync).mockReturnValue(false);
