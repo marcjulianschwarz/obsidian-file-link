@@ -1,12 +1,20 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { Notice } from "obsidian";
 import { FileEmbeder } from "../src/FileEmbeder";
-import { DEFAULT_SETTINGS } from "../src/constants";
+import { DEFAULT_SETTINGS, SUPPORTED_EMBED_FILE_TYPES } from "../src/constants";
 
 vi.mock("obsidian", () => ({
   Notice: vi.fn(),
 }));
 
 const defaultEmbeder = () => new FileEmbeder({ ...DEFAULT_SETTINGS });
+
+beforeEach(() => {
+  vi.mocked(Notice).mockClear();
+});
 
 describe("getPathInformation", () => {
   it("parses a standard file path", () => {
@@ -72,6 +80,30 @@ describe("getMarkdownLink", () => {
     const link = embeder.getMarkdownLink("/home/user/docs/report.pdf", false);
     expect(link).toBe("[report](<file:////home/user/docs/report.pdf>)\n");
   });
+
+  it("shows the file name when showFileEnding and linkFolder are true", () => {
+    const embeder = new FileEmbeder({
+      ...DEFAULT_SETTINGS,
+      linkFolder: true,
+      showFileEnding: true,
+    });
+    const link = embeder.getMarkdownLink("/home/user/docs/report.pdf", false);
+    expect(link).toBe("[report.pdf](<file:////home/user/docs>)\n");
+  });
+
+  it("puts no space after a ! prefix", () => {
+    const embeder = new FileEmbeder({ ...DEFAULT_SETTINGS, linkPrefix: "!" });
+    const link = embeder.getMarkdownLink("/home/user/docs/report.pdf", true);
+    expect(link).toBe("![report](<file:////home/user/docs/report.pdf>)\n");
+  });
+
+  it("normalizes the path", () => {
+    const link = defaultEmbeder().getMarkdownLink(
+      "/home/user/../user/docs//report.pdf",
+      false,
+    );
+    expect(link).toBe("[report](<file:////home/user/docs/report.pdf>)\n");
+  });
 });
 
 describe("getEmbedMarkdownLink", () => {
@@ -85,5 +117,52 @@ describe("getEmbedMarkdownLink", () => {
       "/home/user/archive.zip",
     );
     expect(link).toBe("![archive](<file:////home/user/archive.zip>)\n");
+  });
+});
+
+describe("getEmbedMarkdownLink notice", () => {
+  it.each(SUPPORTED_EMBED_FILE_TYPES)("shows no notice for %s files", (ext) => {
+    defaultEmbeder().getEmbedMarkdownLink(`/home/user/file${ext}`);
+
+    expect(Notice).not.toHaveBeenCalled();
+  });
+
+  it("shows a notice for unsupported file types", () => {
+    defaultEmbeder().getEmbedMarkdownLink("/home/user/archive.zip");
+
+    expect(Notice).toHaveBeenCalledOnce();
+  });
+});
+
+describe("copyFile", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "file-link-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("copies the file into a new target folder", () => {
+    // given
+    const source = path.join(root, "source.txt");
+    fs.writeFileSync(source, "content");
+    const targetDir = path.join(root, "nested", "target");
+
+    // when
+    const destPath = defaultEmbeder().copyFile(source, targetDir);
+
+    // then
+    expect(destPath).toBe(path.join(targetDir, "source.txt"));
+    expect(fs.readFileSync(destPath, "utf8")).toBe("content");
+  });
+
+  it("throws when the source file does not exist", () => {
+    // when / then
+    expect(() =>
+      defaultEmbeder().copyFile(path.join(root, "missing.txt"), root),
+    ).toThrow(/^File copy failed: /);
   });
 });

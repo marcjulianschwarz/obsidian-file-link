@@ -123,4 +123,37 @@ describe("findBrokenFileLinks", () => {
     const result = await findBrokenFileLinks(vault as any);
     expect(result.size).toBe(0);
   });
+
+  it("ends a link without angle brackets at the closing parenthesis", async () => {
+    // given
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    const vault = makeVault([
+      {
+        basename: "note",
+        path: "note.md",
+        content: "[a](file:///home/user/missing.odt) more text",
+      },
+    ]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any);
+
+    // then
+    expect([...result.values()][0]).toEqual(["file:///home/user/missing.odt"]);
+  });
+
+  it("returns the notes with broken links as keys", async () => {
+    // given
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    const vault = makeVault([
+      { basename: "ok", path: "ok.md", content: "no links" },
+      { basename: "bad", path: "bad.md", content: "[a](<file:///x.odt>)" },
+    ]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any);
+
+    // then
+    expect([...result.keys()].map((f) => f.path)).toEqual(["bad.md"]);
+  });
 });
