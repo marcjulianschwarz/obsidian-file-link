@@ -75,6 +75,10 @@ export class FileEmbeder {
     path: string,
   ): string {
     const space = prefix && prefix !== "!" ? " " : "";
-    return `${prefix}${space}[${text}](<file:///${path}>)\n`;
+    // UNC paths (\\server\share) put the server into the host part of the URI
+    const uri = path.startsWith("\\\\")
+      ? `file:${path.replace(/\\/g, "/")}`
+      : `file:///${path}`;
+    return `${prefix}${space}[${text}](<${uri}>)\n`;
   }
 }

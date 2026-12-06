@@ -97,6 +97,14 @@ describe("getMarkdownLink", () => {
     expect(link).toBe("![report](<file:////home/user/docs/report.pdf>)\n");
   });
 
+  it("puts the server of a UNC path into the host of the URI", () => {
+    const link = defaultEmbeder().getMarkdownLink(
+      "\\\\server1\\public\\demo.docx",
+      false,
+    );
+    expect(link).toMatch(/\(<file:\/\/server1\/public\/demo\.docx>\)\n$/);
+  });
+
   it("normalizes the path", () => {
     const link = defaultEmbeder().getMarkdownLink(
       "/home/user/../user/docs//report.pdf",

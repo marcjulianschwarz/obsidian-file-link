@@ -124,6 +124,26 @@ describe("findBrokenFileLinks", () => {
     expect(result.size).toBe(0);
   });
 
+  it("checks a UNC link as a UNC path", async () => {
+    // given
+    vi.mocked(fs.existsSync).mockImplementation(
+      (p) => String(p) === "\\\\server1\\public\\demo.docx",
+    );
+    const vault = makeVault([
+      {
+        basename: "note",
+        path: "note.md",
+        content: "[a](<file://server1/public/demo.docx>)",
+      },
+    ]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any);
+
+    // then
+    expect(result.size).toBe(0);
+  });
+
   it("ends a link without angle brackets at the closing parenthesis", async () => {
     // given
     vi.mocked(fs.existsSync).mockReturnValue(false);

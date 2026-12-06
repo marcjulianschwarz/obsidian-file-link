@@ -18,7 +18,12 @@ export async function findBrokenFileLinks(
     FILE_URI_REGEX.lastIndex = 0;
     while ((match = FILE_URI_REGEX.exec(content)) !== null) {
       const uri = match[0];
-      const filePath = decodeURIComponent(new URL(uri).pathname);
+      const url = new URL(uri);
+      const pathname = decodeURIComponent(url.pathname);
+      // A host means a UNC path: file://server/share -> \\server\share
+      const filePath = url.host
+        ? `\\\\${url.host}${pathname.replace(/\//g, "\\")}`
+        : pathname;
       if (!fs.existsSync(filePath)) {
         broken.push(uri);
       }
