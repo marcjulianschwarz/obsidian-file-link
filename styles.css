@@ -27,3 +27,8 @@
     gap: 8px;
 }
 
+
+.bfl-select-buttons {
+    display: flex;
+    gap: 8px;
+}

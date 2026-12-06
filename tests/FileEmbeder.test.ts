@@ -10,6 +10,8 @@ vi.mock("obsidian", () => ({
   Notice: vi.fn(),
 }));
 
+vi.mock("@electron/remote", () => ({}));
+
 const defaultEmbeder = () => new FileEmbeder({ ...DEFAULT_SETTINGS });
 
 beforeEach(() => {
@@ -111,6 +113,45 @@ describe("getMarkdownLink", () => {
       false,
     );
     expect(link).toBe("[report](<file:////home/user/docs/report.pdf>)\n");
+  });
+});
+
+describe("getFolderMarkdownLink", () => {
+  it("links a vault folder with a relative obsidian link", () => {
+    const link = defaultEmbeder().getFolderMarkdownLink(
+      "/vault/Documents/Vault Folder",
+      "/vault",
+      false,
+    );
+    expect(link).toBe(
+      "[Vault Folder](<obsidian://file-link?folder=Documents%2FVault%20Folder>)\n",
+    );
+  });
+
+  it("links an external folder with a file URI", () => {
+    const link = defaultEmbeder().getFolderMarkdownLink(
+      "/home/user/External Folder",
+      "/vault",
+      false,
+    );
+    expect(link).toBe(
+      "[External Folder](<file:////home/user/External Folder>)\n",
+    );
+  });
+
+  it("links a folder next to the vault with a file URI", () => {
+    const link = defaultEmbeder().getFolderMarkdownLink(
+      "/vault-other/Docs",
+      "/vault",
+      false,
+    );
+    expect(link).toBe("[Docs](<file:////vault-other/Docs>)\n");
+  });
+
+  it("prepends the prefix when printPrefix is true", () => {
+    const embeder = new FileEmbeder({ ...DEFAULT_SETTINGS, linkPrefix: "-" });
+    const link = embeder.getFolderMarkdownLink("/home/user/docs", "/vault", true);
+    expect(link).toBe("- [docs](<file:////home/user/docs>)\n");
   });
 });
 

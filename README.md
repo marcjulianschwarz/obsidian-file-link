@@ -6,7 +6,8 @@ An Obsidian plugin for adding external file links to your notes. No more manual 
 
 ## Key Features
 
-- Choose files without leaving Obsidian
+- Choose files and folders without leaving Obsidian
+- Link vault folders with relative links that open in the system file manager and keep working on other devices
 - Add custom prefixes for multiple file links
 - Toggle file extensions visibility
 - Choose between opening files or their containing folders
@@ -24,8 +25,8 @@ An Obsidian plugin for adding external file links to your notes. No more manual 
 
 1. Press `Cmd/Ctrl + P` to open the command palette
 2. Search for "Add file link"
-3. Click "Select files"
-4. Choose your desired files
+3. Click "Select files" or "Select folders"
+4. Choose your desired files or folders
 5. Toggle embedding option if needed
 6. Click "Add file link"
 

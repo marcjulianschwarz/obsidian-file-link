@@ -1,4 +1,4 @@
-import { Plugin, Notice } from "obsidian";
+import { Plugin, Notice, FileSystemAdapter } from "obsidian";
 
 import { FileLinkSettings } from "./src/interfaces";
 import { DEFAULT_SETTINGS } from "./src/constants";
@@ -6,14 +6,28 @@ import { FileLinkSettingTab } from "./src/FileLinkSettingsTab";
 import { FileLinkModal } from "./src/FileLinkModal";
 import { findBrokenFileLinks } from "./src/BrokenLinksChecker";
 import { BrokenLinksModal } from "./src/BrokenLinksModal";
+import { openVaultFolder } from "./src/VaultFolderOpener";
+import { VAULT_FOLDER_ACTION } from "./src/constants";
 
 export default class FileLink extends Plugin {
   settings: FileLinkSettings = DEFAULT_SETTINGS;
+  vaultPath = "";
 
   async onload() {
     console.log("loading plugin file-link");
 
     await this.loadSettings();
+
+    const adapter = this.app.vault.adapter;
+    if (!(adapter instanceof FileSystemAdapter)) {
+      new Notice("Better File Link needs a vault on the local file system.");
+      return;
+    }
+    this.vaultPath = adapter.getBasePath();
+
+    this.registerObsidianProtocolHandler(VAULT_FOLDER_ACTION, (params) =>
+      openVaultFolder(this.vaultPath, params),
+    );
 
     this.addSettingTab(new FileLinkSettingTab(this.app, this));
 
@@ -32,7 +46,10 @@ export default class FileLink extends Plugin {
 
       callback: async () => {
         new Notice("Scanning for broken file links...");
-        const brokenLinks = await findBrokenFileLinks(this.app.vault);
+        const brokenLinks = await findBrokenFileLinks(
+          this.app.vault,
+          this.vaultPath,
+        );
 
         if (brokenLinks.size === 0) {
           new Notice("No broken file links found.");

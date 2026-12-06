@@ -28,3 +28,5 @@ export const SUPPORTED_EMBED_FILE_TYPES = [
   ".ogv",
   ".pdf",
 ];
+
+export const VAULT_FOLDER_ACTION = "file-link";

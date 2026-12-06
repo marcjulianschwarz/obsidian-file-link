@@ -3,6 +3,8 @@ import { findBrokenFileLinks } from "../src/BrokenLinksChecker";
 
 vi.mock("obsidian", () => ({}));
 
+vi.mock("@electron/remote", () => ({}));
+
 vi.mock("fs", () => ({
   existsSync: vi.fn(),
 }));
@@ -27,7 +29,7 @@ describe("findBrokenFileLinks", () => {
     const vault = makeVault([
       { basename: "note", path: "note.md", content: "Hello world" },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     expect(result.size).toBe(0);
   });
 
@@ -40,7 +42,7 @@ describe("findBrokenFileLinks", () => {
         content: "[doc](<file:///home/user/doc.odt>)",
       },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     expect(result.size).toBe(0);
   });
 
@@ -53,7 +55,7 @@ describe("findBrokenFileLinks", () => {
         content: "[doc](<file:///home/user/missing.odt>)",
       },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     expect(result.size).toBe(1);
     const links = [...result.values()][0];
     expect(links).toContain("file:///home/user/missing.odt");
@@ -68,7 +70,7 @@ describe("findBrokenFileLinks", () => {
         content: "[a](<file:///missing1.odt>)\n[b](<file:///missing2.docx>)",
       },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     const links = [...result.values()][0];
     expect(links).toHaveLength(2);
   });
@@ -85,7 +87,7 @@ describe("findBrokenFileLinks", () => {
           "[a](<file:///home/user/exists.odt>) [b](<file:///home/user/missing.odt>)",
       },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     const links = [...result.values()][0];
     expect(links).toHaveLength(1);
     expect(links[0]).toContain("missing.odt");
@@ -105,7 +107,7 @@ describe("findBrokenFileLinks", () => {
         content: "[b](<file:///missing2.odt>)",
       },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     expect(result.size).toBe(2);
   });
 
@@ -120,7 +122,7 @@ describe("findBrokenFileLinks", () => {
         content: "[a](<file:///home/user/my%20file.odt>)",
       },
     ]);
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
     expect(result.size).toBe(0);
   });
 
@@ -138,7 +140,7 @@ describe("findBrokenFileLinks", () => {
     ]);
 
     // when
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
 
     // then
     expect(result.size).toBe(0);
@@ -156,7 +158,7 @@ describe("findBrokenFileLinks", () => {
     ]);
 
     // when
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
 
     // then
     expect([...result.values()][0]).toEqual(["file:///home/user/missing.odt"]);
@@ -171,9 +173,33 @@ describe("findBrokenFileLinks", () => {
     ]);
 
     // when
-    const result = await findBrokenFileLinks(vault as any);
+    const result = await findBrokenFileLinks(vault as any, "/vault");
 
     // then
     expect([...result.keys()].map((f) => f.path)).toEqual(["bad.md"]);
+  });
+
+  it.each([
+    ["an existing vault folder", "Documents%2FVault%20Folder", 0],
+    ["a missing vault folder", "Documents%2FMissing", 1],
+    ["a vault folder link without path", "", 1],
+    ["a vault folder link outside of the vault", "..%2Fother", 1],
+  ])("checks %s", async (_case, query, brokenCount) => {
+    // given
+    vi.mocked(fs.existsSync).mockImplementation(
+      (p) => String(p) === "/vault/Documents/Vault Folder",
+    );
+    const uri = query
+      ? `obsidian://file-link?folder=${query}`
+      : "obsidian://file-link?";
+    const vault = makeVault([
+      { basename: "note", path: "note.md", content: `[a](<${uri}>)` },
+    ]);
+
+    // when
+    const result = await findBrokenFileLinks(vault as any, "/vault");
+
+    // then
+    expect([...result.values()].flat()).toHaveLength(brokenCount);
   });
 });

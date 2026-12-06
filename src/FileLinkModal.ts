@@ -7,6 +7,7 @@ export class FileLinkModal extends Modal {
   plugin: FileLink;
   selectedFilesDiv: HTMLDivElement = document.createElement("div");
   filePaths: string[] = [];
+  folderPaths: string[] = [];
 
   constructor(app: App, plugin: FileLink) {
     super(app);
@@ -24,9 +25,17 @@ export class FileLinkModal extends Modal {
       cls: "bfl-selection-section",
     });
 
-    const fileButton = fileSelectionSection.createEl("button", {
+    const selectButtons = fileSelectionSection.createEl("div", {
+      cls: "bfl-select-buttons",
+    });
+
+    const fileButton = selectButtons.createEl("button", {
       text: "Select files",
       cls: "mod-cta",
+    });
+
+    const folderButton = selectButtons.createEl("button", {
+      text: "Select folders",
     });
 
     this.selectedFilesDiv = fileSelectionSection.createEl("div", {
@@ -120,15 +129,31 @@ export class FileLinkModal extends Modal {
 
         if (!result.canceled && result.filePaths.length > 0) {
           this.filePaths = result.filePaths;
-          this.displaySelectedFiles(this.filePaths);
+          this.displaySelectedFiles([...this.filePaths, ...this.folderPaths]);
         }
       } catch (error) {
         new Notice("Error selecting files: " + (error as Error).message);
       }
     });
 
+    folderButton.addEventListener("click", async () => {
+      try {
+        const result = await dialog.showOpenDialog({
+          properties: ["openDirectory", "multiSelections"],
+        });
+
+        if (!result.canceled && result.filePaths.length > 0) {
+          this.folderPaths = result.filePaths;
+          this.displaySelectedFiles([...this.filePaths, ...this.folderPaths]);
+        }
+      } catch (error) {
+        new Notice("Error selecting folders: " + (error as Error).message);
+      }
+    });
+
     submitButton.addEventListener("click", () => {
-      if (this.filePaths.length > 0) {
+      const linkCount = this.filePaths.length + this.folderPaths.length;
+      if (linkCount > 0) {
         // Update settings
         this.plugin.settings.linkFolder = checkboxFileFolder.checked;
         this.plugin.settings.useFolderName = checkboxFolderName.checked;
@@ -137,21 +162,28 @@ export class FileLinkModal extends Modal {
 
         const fe = new FileEmbeder(this.plugin.settings);
 
+        let linkString = "";
         if (checkboxEmbed.checked) {
           this.filePaths.forEach((file) => {
-            const embedMarkdownLink = fe.getEmbedMarkdownLink(file);
-            this.addAtCursor(embedMarkdownLink);
+            linkString += fe.getEmbedMarkdownLink(file);
           });
         } else {
-          let linkString = "";
           this.filePaths.forEach((file) => {
-            linkString += fe.getMarkdownLink(file, this.filePaths.length > 1);
+            linkString += fe.getMarkdownLink(file, linkCount > 1);
           });
-          this.addAtCursor(linkString);
         }
+        // Folders cannot be embedded, so they are always links
+        this.folderPaths.forEach((folder) => {
+          linkString += fe.getFolderMarkdownLink(
+            folder,
+            this.plugin.vaultPath,
+            linkCount > 1 && !checkboxEmbed.checked,
+          );
+        });
+        this.addAtCursor(linkString);
 
         this.close();
-        new Notice(`Added ${this.filePaths.length} file link(s)`);
+        new Notice(`Added ${linkCount} link(s)`);
       } else {
         new Notice("No files selected");
       }

@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { FileLinkSettings, PathInfo } from "./interfaces";
-import { SUPPORTED_EMBED_FILE_TYPES } from "./constants";
+import { SUPPORTED_EMBED_FILE_TYPES, VAULT_FOLDER_ACTION } from "./constants";
 import { Notice } from "obsidian";
 
 export class FileEmbeder {
@@ -66,19 +66,45 @@ export class FileEmbeder {
       ? pathInfo.dir
       : pathInfo.fullPath;
 
-    return this.formatMarkdownLink(prefix, linkText, linkPath);
+    return this.formatMarkdownLink(prefix, linkText, this.getFileUri(linkPath));
+  }
+
+  getFolderMarkdownLink(
+    folderPath: string,
+    vaultPath: string,
+    printPrefix: boolean,
+  ): string {
+    const pathInfo = this.getPathInformation(folderPath);
+    const prefix = printPrefix ? this.settings.linkPrefix : "";
+    const relativePath = path.relative(vaultPath, pathInfo.fullPath);
+    const isInVault =
+      relativePath !== ".." &&
+      !relativePath.startsWith(".." + path.sep) &&
+      !path.isAbsolute(relativePath);
+
+    // Vault folders get a relative link that the plugin opens
+    const uri = isInVault
+      ? `obsidian://${VAULT_FOLDER_ACTION}?folder=${encodeURIComponent(
+          relativePath.split(path.sep).join("/"),
+        )}`
+      : this.getFileUri(pathInfo.fullPath);
+
+    return this.formatMarkdownLink(prefix, pathInfo.filename, uri);
+  }
+
+  private getFileUri(filePath: string): string {
+    // UNC paths (\\server\share) put the server into the host part of the URI
+    return filePath.startsWith("\\\\")
+      ? `file:${filePath.replace(/\\/g, "/")}`
+      : `file:///${filePath}`;
   }
 
   private formatMarkdownLink(
     prefix: string,
     text: string,
-    path: string,
+    uri: string,
   ): string {
     const space = prefix && prefix !== "!" ? " " : "";
-    // UNC paths (\\server\share) put the server into the host part of the URI
-    const uri = path.startsWith("\\\\")
-      ? `file:${path.replace(/\\/g, "/")}`
-      : `file:///${path}`;
     return `${prefix}${space}[${text}](<${uri}>)\n`;
   }
 }
